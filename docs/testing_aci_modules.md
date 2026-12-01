@@ -33,7 +33,7 @@ Modules should be tested to make sure that it works for all states: present, abs
 # Copyright: (c) <year>, <Name> (@<github id>)
 ```
 
-3.  The following section verifies that the ACI APIC host, ACI username, and ACI password are defined in the inventory. These will be used in every task of the test file. The inventory file is located in the inventory directory. More information on this directory is given below, after the test file.
+3.  The following section verifies that the ACI APIC host, ACI username, and ACI password are defined in the inventory. These will be used in every task of the test file. Create the local inventory described in the Integration Test section below.
 
 ```yaml
 - name: Test that we have an ACI APIC host, ACI username and ACI password
@@ -265,33 +265,58 @@ Here's the structured approach for the `main.yml` test file:
 
 ACI integration tests are end-to-end tests performed to check that the code path functions of our collection are working as expected.
 
-Steps required to perform tests:
-1. The test playbook created in `tests/integration/targets` directory
-2. Update the inventory file with the credentials of the APIC in  `ansible-aci -> tests -> integration -> inventory.networking`. Ansible uses an inventory file to keep track of which hosts are part of the APIC, and how to reach them for running commands and playbooks using credentials for the APIC.
+Build and install the collection from the repository root, then change to the
+installed collection directory where the tests will run:
 
-```ini
-[aci]
-<apic-label-name> ansible_host=<apic-host> ansible_connection=local aci_hostname=<apic-host>
-aci_username=<apic-username> aci_password= <apic-password>
-```
-
-2.  Go to **ansible-aci** in the terminal and test the new module with the test playbook using the following commands. To make it easier to run all the commands in one go, we store the commands in a script and run the script.
-
-```text
-rm -rf cisco-aci-*
+```bash
 ansible-galaxy collection build --force
-ansible-galaxy collection install cisco-aci-* --force
+ansible-galaxy collection install cisco-aci-*.tar.gz --force
 cd ~/.ansible/collections/ansible_collections/cisco/aci
-ansible-test network-integration --docker --color --truncate 0 -vvv --coverage aci_<ACI module name>
 ```
 
-*   `ansible-galaxy collection build --force` builds a collection artifact that can be stored in a central repository. By default, this command builds from the current working directory, which in our case is ansible-aci.
+### Inventory configuration
 
-*   `ansible-galaxy collection install cisco-aci-* --force` installs the built collection in our current working directory, ansible-aci.
+From the installed collection directory, set the environment variables for
+the APIC under test. Replace the example hostname and username with values for
+your lab. The password prompt does not echo the password or place it in shell
+history.
 
-*   `cd ~/.ansible/collections/ansible_collections/cisco/aci` changes our directory to aci, where tests are performed.
+```bash
+export APIC_HOST=apic.example.net
+export ACI_USERNAME=example_user
+read -rsp "APIC password: " ACI_PASSWORD && export ACI_PASSWORD && printf '\n'
+```
 
-*   `ansible-test network-integration --docker --color --truncate 0 -vvv --coverage aci_<ACI module name>` is used to run integration tests inside Docker. We can either run the integration test on one module or all the modules by omitting the name altogether.
+Create the default network integration inventory in the INI format used by
+`ansible-test`. The unquoted heredoc expands the exported variables while
+writing the file; Ansible reads the resulting values from
+`tests/integration/inventory.networking`.
+
+```bash
+cat > tests/integration/inventory.networking <<EOF
+[aci]
+apic ansible_host=${APIC_HOST} ansible_connection=local aci_hostname=${APIC_HOST}
+
+[aci:vars]
+aci_username=${ACI_USERNAME}
+aci_password="${ACI_PASSWORD}"
+ansible_network_os=cisco.aci.aci
+ansible_connection=local
+test_inventory_ips=("${APIC_HOST}")
+EOF
+```
+
+`ansible-test network-integration` uses `tests/integration/inventory.networking`
+by default. The `test_inventory_ips` assignment is also read by the
+`aci_inventory_system` target's `runme.sh`; that target remains deferred here.
+For other inventory formats and sources, see the
+[Ansible inventory guide](https://docs.ansible.com/projects/ansible/latest/inventory_guide/intro_inventory.html).
+
+From the collection root, run a module's integration target with Docker:
+
+```bash
+ansible-test network-integration --docker --color --truncate 0 -vvv --coverage aci_<module_name>
+```
 
 ## Sanity Test
 

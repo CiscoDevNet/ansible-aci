@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# This target reads test_inventory_ips from the locally generated default
+# inventory.networking file; see docs/testing_aci_modules.md.
 # shellcheck source=../../inventory.networking
 source ../../inventory.networking
 
