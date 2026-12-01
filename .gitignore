@@ -392,3 +392,6 @@ $RECYCLE.BIN/
 
 # Ansible Collection tarball
 cisco-aci-*.tar.gz
+
+# Local integration-test credentials
+tests/integration/inventory.networking
