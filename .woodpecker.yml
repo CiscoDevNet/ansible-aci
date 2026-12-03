@@ -1,0 +1,76 @@
+when:
+  event:
+    - manual
+    - cron
+
+variables:
+  - &ansible_image "10.15.39.22:5000/ci-ansible:py3.11-ansible2.19"
+
+matrix:
+  include:
+    - APIC_NAME: "APIC-609c"
+      APIC_HOST: "10.15.39.210"
+    - APIC_NAME: "APIC-615e"
+      APIC_HOST: "10.15.39.211"
+    - APIC_NAME: "APIC-622e"
+      APIC_HOST: "10.15.39.212"
+    - APIC_NAME: "APIC-623g"
+      APIC_HOST: "10.15.39.213"
+    - APIC_NAME: "APIC-616g"
+      APIC_HOST: "10.15.39.214"
+
+steps:
+
+  integration_test:
+    image: *ansible_image
+    when:
+      event: [manual, cron]
+    environment:
+      APIC_USERNAME:
+        from_secret: APIC_USERNAME
+      APIC_PASSWORD:
+        from_secret: APIC_PASSWORD
+
+    commands:
+      - |
+        TEST_TARGET="$${TEST_TARGET:-$${CI_BUILD_PARAM_TEST_TARGET:-$${CI_PIPELINE_PARAM_TEST_TARGET:-}}}"
+        TEST_TIMEOUT="$${TEST_TIMEOUT:-$${CI_BUILD_PARAM_TEST_TIMEOUT:-$${CI_PIPELINE_PARAM_TEST_TIMEOUT:-600m}}}"
+        APIC_FILTER="$${APIC_FILTER:-$${CI_BUILD_PARAM_APIC_FILTER:-$${CI_PIPELINE_PARAM_APIC_FILTER:-all}}}"
+
+        if [ "$${APIC_FILTER}" != "all" ] && ! printf '%s\n' ",$${APIC_FILTER}," | grep -Fq ",${APIC_NAME},"; then
+          echo "Skipping ${APIC_NAME} due to APIC_FILTER=$${APIC_FILTER}"
+          exit 0
+        fi
+
+        echo "Running ansible-aci integration tests for ${APIC_NAME} (${APIC_HOST}) (target $${TEST_TARGET:-all}, timeout $${TEST_TIMEOUT})"
+
+        # ansible-test requires the collection to live at
+        # ansible_collections/<namespace>/<name> on disk.
+        COLLECTION_DIR="/root/.ansible/collections/ansible_collections/cisco/aci"
+        mkdir -p "$(dirname "$COLLECTION_DIR")"
+        cp -a "$PWD" "$COLLECTION_DIR"
+        cd "$COLLECTION_DIR"
+
+        cat > tests/integration/inventory.networking <<EOF
+        [aci]
+        apic ansible_host=${APIC_HOST} ansible_connection=local aci_hostname=${APIC_HOST}
+
+        [aci:vars]
+        aci_username=$${APIC_USERNAME}
+        aci_password="$${APIC_PASSWORD}"
+        aci_validate_certs=false
+        aci_use_ssl=true
+        aci_use_proxy=false
+        aci_output_level=debug
+        ansible_network_os=cisco.aci.aci
+        ansible_connection=local
+        ansible_python_interpreter=/usr/local/bin/python3
+        ansible_command_timeout=300
+        ansible_connect_timeout=300
+        test_inventory_ips=("${APIC_HOST}")
+        EOF
+
+        timeout "$${TEST_TIMEOUT}" ansible-test network-integration --venv -v --color --truncate 0 --continue-on-error --python 3.11 $${TEST_TARGET}
+
+labels:
+  platform: linux/amd64
