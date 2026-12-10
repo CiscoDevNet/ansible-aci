@@ -126,7 +126,8 @@
         - nm_add_user_password_change.proposed.aaaUser.attributes.pwd == "VALUE_SPECIFIED_IN_NO_LOG_PARAMETER"
         - nm_add_user_password_change.previous.0.aaaUser.attributes.pwd is undefined
         - nm_add_user_password_change.current.0.aaaUser.attributes.pwd is undefined
-        - nm_add_user_no_password_change.msg == "APIC Error 1{{":"}} Password history check{{":"}} user ansible should not use previous 5 passwords"
+        - >-
+          nm_add_user_no_password_change.msg == "APIC Error 1: Password history check: user ansible should not use previous 5 passwords"
 
 # MODIFY USER
 - name: Modify user (check_mode)
@@ -165,7 +166,8 @@
   ansible.builtin.assert:
     that:
     - cm_modify_user is changed
-    - err_modify_user_expiration.msg == "Failed to parse date format 'wrong_expiration', Unknown string format{{":"}} wrong_expiration"
+    - >-
+      err_modify_user_expiration.msg == "Failed to parse date format 'wrong_expiration', Unknown string format: wrong_expiration"
     - nm_modify_user is changed
     - nm_modify_user.current.0.aaaUser.attributes.descr == 'Ansible test user for integration tests'
     - cm_modify_user_again is not changed
