@@ -25,6 +25,14 @@
       use_proxy: '{{ aci_use_proxy | default(true) }}'
       output_level: '{{ aci_output_level | default("info") }}'
 
+- name: Generate per-run AAA test passwords
+  ansible.builtin.set_fact:
+    aci_test_aaa_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['digits']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['@!#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=20, chars=['ascii_lowercase', 'digits', '@!#%'])) | list | shuffle | join }}
+    aci_test_aaa_password_changed: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['digits']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['@!#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=21, chars=['ascii_lowercase', 'digits', '@!#%'])) | list | shuffle | join }}
+  no_log: true
+
 - name: Query system information to fetch version
   cisco.aci.aci_system:
     <<: *aci_info
@@ -77,7 +85,7 @@
   cisco.aci.aci_aaa_user: &user_present_pass
     <<: *user_present
     # changed password because password strength check is triggered on the 6.0(2h) version, thus failing testcase
-    aaa_password: khsaubf@3ijsdn!!2#%nbsh
+    aaa_password: "{{ aci_test_aaa_password }}"
   register: nm_add_user
 
 - name: Add user again (check mode)
@@ -115,7 +123,7 @@
     - name: Update user with password change
       cisco.aci.aci_aaa_user:
         <<: *user_present
-        aaa_password: khsaubf@3ijsdn!!2#%nbsh1
+        aaa_password: "{{ aci_test_aaa_password_changed }}"
       register: nm_add_user_password_change
 
     - name: Verify add user
