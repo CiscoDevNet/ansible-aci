@@ -15,6 +15,14 @@
       use_proxy: '{{ aci_use_proxy | default(true) }}'
       output_level: '{{ aci_output_level | default("info") }}'
 
+- name: Generate per-run VMM credential passwords
+  ansible.builtin.set_fact:
+    aci_test_vmm_credential_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_uppercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=14, chars=['ascii_letters'])) | list | shuffle | join }}
+    aci_test_vmm_credential_password_changed: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_uppercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=17, chars=['ascii_letters'])) | list | shuffle | join }}
+  no_log: true
+
 # Remove VMM domain
 - name: Remove VMM domain (normal mode)
   cisco.aci.aci_domain: &domain_absent
@@ -54,7 +62,7 @@
       description: my_new_cred
       domain: vmm_dom
       credential_username: myUsername
-      credential_password: mySecretPassword
+      credential_password: "{{ aci_test_vmm_credential_password }}"
       vm_provider: vmware
       state: absent
     check_mode: true
@@ -78,7 +86,7 @@
       description: my_new_cred
       domain: vmm_dom
       credential_username: myUsername
-      credential_password: mySecretPassword
+      credential_password: "{{ aci_test_vmm_credential_password }}"
       vm_provider: vmware
       state: present
     check_mode: true
@@ -121,7 +129,7 @@
       description: my_updated_descr
       domain: vmm_dom
       credential_username: myNewUsername
-      credential_password: myNewSecretPassword
+      credential_password: "{{ aci_test_vmm_credential_password_changed }}"
       vm_provider: vmware
       state: present
     check_mode: true

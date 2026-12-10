@@ -22,6 +22,12 @@
       use_proxy: '{{ aci_use_proxy | default(true) }}'
       output_level: '{{ aci_output_level | default("info") }}'
 
+- name: Generate per-run AAA test password
+  ansible.builtin.set_fact:
+    aci_test_aaa_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_uppercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['digits']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!:']) ~ lookup('ansible.builtin.password', '/dev/null', length=8, chars=['ascii_letters', 'digits', '!:'])) | list | shuffle | join }}
+  no_log: true
+
 # CLEAN ENVIRONMENT
 - name: Remove user domain from a aaa_user
   cisco.aci.aci_aaa_user_domain:
@@ -48,7 +54,7 @@
   cisco.aci.aci_aaa_user: &user_present
     <<: *aci_info
     aaa_user: ansible
-    aaa_password: 12!Ab:cD!34
+    aaa_password: "{{ aci_test_aaa_password }}"
     description: Ansible test user
     email: ansible@ansible.lan
     enabled: true

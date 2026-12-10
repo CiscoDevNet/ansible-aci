@@ -20,6 +20,11 @@
       use_proxy: "{{ aci_use_proxy | default(true) }}"
       output_level: "{{ aci_output_level | default('info') }}"
 
+- name: Generate per-run peering password
+  ansible.builtin.set_fact:
+    aci_test_peering_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=4, chars=['ascii_lowercase']) }}"
+  no_log: true
+
 - name: Query system information
   cisco.aci.aci_system:
     <<: *aci_info
@@ -51,7 +56,7 @@
       community: "extended:as2-nn4:5:16"
       site_id: "1"
       peering_type: "automatic_with_rr"
-      peering_password: "abcd"
+      peering_password: "{{ aci_test_peering_password }}"
       state: present
     check_mode: true
     register: add_fabric_external_connection_profile_cm
@@ -152,7 +157,7 @@
     cisco.aci.aci_fabric_external_connection_profile:
       <<: *aci_info
       fabric_id: "1"
-      peering_password: "abcd"
+      peering_password: "{{ aci_test_peering_password }}"
       state: present
     register: update_fabric_external_connection_profile_1
 

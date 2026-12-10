@@ -19,6 +19,16 @@
     use_proxy: '{{ aci_use_proxy | default(true) }}'
     output_level: '{{ aci_output_level | default("info") }}'
 
+- name: Generate per-run remote credential test values
+  ansible.builtin.set_fact:
+    aci_test_remote_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=7, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+    aci_test_passphrase: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=17, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+    aci_test_invalid_remote_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=12, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+  no_log: true
+
 # CLEAN ENVIRONMENT
 - name: Remove the ansible_remote_path
   cisco.aci.aci_file_remote_path:
@@ -104,7 +114,7 @@
     <<: *aci_path
     remote_protocol: sftp
     remote_user: new_user
-    remote_password: new_pass
+    remote_password: "{{ aci_test_remote_password }}"
     remote_path: /tmp/dummy
   register: update_path
 
@@ -183,7 +193,7 @@
     remote_protocol: scp
     remote_user: test_user
     auth_type: password
-    passphrase: ansible_passphrase
+    passphrase: "{{ aci_test_passphrase }}"
     remote_path: /tmp
   ignore_errors: true
   register: incorrect_auth_type2
@@ -197,7 +207,7 @@
     remote_protocol: scp
     remote_user: test_user
     auth_type: ssh_key
-    remote_password: test_password
+    remote_password: "{{ aci_test_invalid_remote_password }}"
     remote_path: /tmp
   ignore_errors: true
   register: incorrect_auth_type3

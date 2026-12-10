@@ -19,6 +19,12 @@
       use_proxy: '{{ aci_use_proxy | default(true) }}'
       output_level: debug
 
+- name: Generate per-run AAA test password
+  ansible.builtin.set_fact:
+    aci_test_aaa_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['ascii_lowercase']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['digits']) ~ lookup('ansible.builtin.password', '/dev/null', length=1, chars=['_']) ~ lookup('ansible.builtin.password', '/dev/null', length=9, chars=['ascii_lowercase', 'digits', '_'])) | list | shuffle | join }}
+  no_log: true
+
 # CLEAN ENVIRONMENT
 - name: Making sure current user has correct cert
   cisco.aci.aci_aaa_user_certificate:
@@ -309,7 +315,7 @@
   cisco.aci.aci_aaa_user:
     <<: *aci_info
     aaa_user: ansible_test
-    aaa_password: ansible_5351
+    aaa_password: "{{ aci_test_aaa_password }}"
     expiration: never
     expires: false
     state: present

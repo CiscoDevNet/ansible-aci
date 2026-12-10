@@ -12,6 +12,12 @@
       timeout: 5
       output_level: debug
 
+- name: Generate per-run invalid HTTPAPI test password
+  ansible.builtin.set_fact:
+    aci_test_wrong_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['_']) ~ lookup('ansible.builtin.password', '/dev/null', length=13, chars=['ascii_lowercase'])) | list | shuffle | join }}
+  no_log: true
+
 - name: Set vars with the randomly generated list of hosts for the task level operations
   ansible.builtin.set_fact:
     last_host_active: "{{ aci_hostname | generate_random_ips(5,5) }}"
@@ -68,7 +74,7 @@
   cisco.aci.aci_tenant:
     <<: *aci_info
     username: wrong_username
-    password: wrong_password
+    password: "{{ aci_test_wrong_password }}"
     tenant: ansible_test
     state: absent
   ignore_errors: true
