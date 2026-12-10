@@ -5,6 +5,11 @@
 # GNU General Public License v3.0+ (see LICENSE or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 # CLEAN ENVIRONMENT
+- name: Generate per-run firmware source password
+  ansible.builtin.set_fact:
+    aci_test_url_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=4, chars=['ascii_lowercase']) }}"
+  no_log: true
+
 - name: Remove firmware source
   cisco.aci.aci_firmware_source: &source_absent
     host: '{{ aci_hostname }}'
@@ -78,7 +83,7 @@
   cisco.aci.aci_firmware_source: &source_pass
     <<: *source_present
     source: ansible_test_pass
-    url_password: test
+    url_password: "{{ aci_test_url_password }}"
   register: password_source
 
 - name: Add password source again
