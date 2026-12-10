@@ -21,6 +21,12 @@
       use_proxy: '{{ aci_use_proxy | default(true) }}'
       output_level: '{{ aci_output_level | default("info") }}'
 
+- name: Generate per-run AES passphrase
+  ansible.builtin.set_fact:
+    aci_test_aes_passphrase: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=17, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+  no_log: true
+
 - name: Verify Cloud and Non-Cloud Sites in use.
   ansible.builtin.include_tasks: ../../../../../../integration/targets/aci_cloud_provider/tasks/main.yml
 
@@ -36,14 +42,14 @@
   - name: Set passphrase
     cisco.aci.aci_system_global_aes_passphrase_encryption:
       <<: *aci_info
-      passphrase: ansible_passphrase
+      passphrase: "{{ aci_test_aes_passphrase }}"
       state: present
     register: set_passphrase
 
   - name: Set passphrase again
     cisco.aci.aci_system_global_aes_passphrase_encryption:
       <<: *aci_info
-      passphrase: ansible_passphrase
+      passphrase: "{{ aci_test_aes_passphrase }}"
       state: present
     register: set_passphrase_again
   
