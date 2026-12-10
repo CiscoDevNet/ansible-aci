@@ -26,6 +26,8 @@
     - ansible_test_2
 
 # ADD SOURCE
+# NOTE: This task failed against the APIC simulator with "APIC Error 105: Invalid Configuration RAM should not be less than 64GB."
+# The source payload does not set RAM; investigate whether this is caused by the simulator's reported memory or the firmware package requirements.
 - name: Add source (check_mode)
   cisco.aci.aci_firmware_source: &source_present
     host: '{{ aci_hostname }}'
