@@ -23,6 +23,14 @@
       use_proxy: "{{ aci_use_proxy | default(true) }}"
       output_level: debug
 
+- name: Generate per-run BGP peer passwords
+  ansible.builtin.set_fact:
+    aci_test_bgp_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=20, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+    aci_test_infra_bgp_password: >-
+      {{ (lookup('ansible.builtin.password', '/dev/null', length=1, chars=['!@#%']) ~ lookup('ansible.builtin.password', '/dev/null', length=20, chars=['ascii_lowercase', '!@#%'])) | list | shuffle | join }}
+  no_log: true
+
 - name: Query system information
   cisco.aci.aci_system:
     <<: *aci_info
@@ -1173,7 +1181,7 @@
       path_ep: ansible_vpc_ipg
       peer_ip: 192.168.50.2
       description: ansible_test_description
-      bgp_password: ansible_test_password
+      bgp_password: "{{ aci_test_bgp_password }}"
       remote_asn: 65450
       local_as_number: 65460
       bgp_controls:
@@ -1248,7 +1256,7 @@
         node_profile: ansible_infra_l3out_node_profile
         ttl: 2
         bgp_infra_peer: true
-        bgp_password: ansible_test_password
+        bgp_password: "{{ aci_test_infra_bgp_password }}"
         peer_ip: 192.168.50.2
         remote_asn: 65450
         local_as_number: 65460
